@@ -1,0 +1,20 @@
+# 构建上下文排除项，减小镜像构建上下文体积、加快构建
+.git
+.github
+.idea
+*.iml
+target/
+logs/
+*.log
+*.pid
+
+# 文档与截图（不参与镜像构建）
+README.md
+upgrade.md
+LICENSE
+static-files/
+
+# 部署/编排文件本身无需进入镜像
+docker-compose.yml
+*.sh
+.env

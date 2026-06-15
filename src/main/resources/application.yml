@@ -1,0 +1,16 @@
+# ===== 公共配置（所有环境共享） =====
+# 通过 Maven 多环境 profile 注入激活的环境：mvn -Pdev|test|prod
+# 运行时也可用 SPRING_PROFILES_ACTIVE 环境变量或 --spring.profiles.active 覆盖
+spring:
+  profiles:
+    active: '@profiles.active@'
+  datasource:
+    name: my-blog-datasource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    type: com.zaxxer.hikari.HikariDataSource
+
+server:
+  port: 28083
+
+mybatis:
+  mapper-locations: classpath:mapper/*Mapper.xml

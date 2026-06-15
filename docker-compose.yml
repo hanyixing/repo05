@@ -1,0 +1,65 @@
+# 博客系统一键编排：MySQL + 应用
+# 用法：docker compose up -d   （首次会构建镜像并自动初始化数据库）
+# 敏感参数可通过同目录 .env 文件或环境变量覆盖（.env 已被 .gitignore 排除）
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: my-blog-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-my_blog_db}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 仅在数据目录为空（首次启动）时执行；SQL 内含 CREATE DATABASE IF NOT EXISTS
+      - ./static-files/my_blog_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-123456}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - blog-net
+
+  blog:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: my-blog:latest
+    container_name: my-blog-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-my_blog_db}
+      MYSQL_USERNAME: ${MYSQL_USERNAME:-root}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-123456}
+      TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
+    ports:
+      - "${SERVER_PORT:-28083}:28083"
+    volumes:
+      - blog-uploads:/opt/deploy/upload
+      - blog-logs:/app/logs
+    networks:
+      - blog-net
+
+volumes:
+  mysql-data:
+  blog-uploads:
+  blog-logs:
+
+networks:
+  blog-net:
+    driver: bridge
