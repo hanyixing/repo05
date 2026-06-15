@@ -1,0 +1,67 @@
+# ===== 生产环境 =====
+# 所有敏感信息（数据库地址/账号/密码）均通过环境变量注入，禁止硬编码到代码库
+# 包含生产性能优化：连接池调优、静态资源压缩与缓存、Tomcat 线程池、模板缓存
+
+server:
+  port: ${SERVER_PORT:28083}
+  # Tomcat 线程池与连接优化，提升高并发承载能力
+  tomcat:
+    threads:
+      max: 200
+      min-spare: 20
+    accept-count: 200
+    max-connections: 10000
+    connection-timeout: 20000
+  # 静态资源 / 响应体 GZIP 压缩
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,image/svg+xml
+    min-response-size: 2048
+
+spring:
+  # 生产环境开启 Thymeleaf 模板缓存，避免每次请求重新解析模板
+  thymeleaf:
+    cache: true
+  # 开启简单内存缓存抽象（无需引入额外中间件依赖）
+  cache:
+    type: simple
+  # 静态资源 HTTP 缓存与资源链优化
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 30d
+          cache-public: true
+      chain:
+        enabled: true
+        compressed: true
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:my_blog_db}?useUnicode=true&characterEncoding=utf8&autoReconnect=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:}
+    # HikariCP 生产连接池调优
+    hikari:
+      minimum-idle: 10
+      maximum-pool-size: 50
+      auto-commit: true
+      idle-timeout: 600000
+      pool-name: hikariCP-prod
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+
+app:
+  upload:
+    path: ${UPLOAD_PATH:/opt/deploy/upload/}
+
+logging:
+  level:
+    root: warn
+    com.site.blog.my.core: info
+  file:
+    name: ${LOG_PATH:./logs}/my-blog.log
+  logback:
+    rollingpolicy:
+      max-file-size: 50MB
+      max-history: 30
+      total-size-cap: 2GB

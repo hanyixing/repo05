@@ -1,0 +1,112 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:5.7
+        env:
+          MYSQL_ROOT_PASSWORD: 123456
+          MYSQL_DATABASE: my_blog_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v3
+        with:
+          java-version: '8'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Wait for MySQL to be ready
+        run: |
+          echo "Waiting for MySQL..."
+          sleep 15
+          mysql -h 127.0.0.1 -u root -p123456 -e "SELECT 1"
+
+      - name: Initialize database schema
+        run: |
+          mysql -h 127.0.0.1 -u root -p123456 < static-files/my_blog_db.sql
+          echo "Database initialized"
+
+      - name: Build with Maven
+        run: mvn clean package -Ptest -DskipTests -B
+
+      - name: Run tests with JaCoCo coverage
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: 3306
+          MYSQL_DATABASE: my_blog_db
+          MYSQL_USERNAME: root
+          MYSQL_PASSWORD: 123456
+        run: mvn test -Ptest -B
+
+      - name: Upload JaCoCo coverage report
+        uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: jacoco-coverage-report
+          path: target/site/jacoco/
+          retention-days: 30
+
+      - name: Upload test results on failure
+        uses: actions/upload-artifact@v3
+        if: failure()
+        with:
+          name: test-results
+          path: target/surefire-reports/
+          retention-days: 7
+
+  docker-build:
+    name: Docker Build Test
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          push: false
+          tags: my-blog:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          load: true
+
+      - name: Verify Docker image
+        run: |
+          docker images my-blog:${{ github.sha }}
+          docker run -d --name test-app -p 28083:28083 \
+            -e SPRING_PROFILES_ACTIVE=test \
+            -e MYSQL_HOST=host.docker.internal \
+            my-blog:${{ github.sha }}
+          echo "Waiting for application to start..."
+          sleep 30
+          curl -f http://localhost:28083 || (docker logs test-app && exit 1)
+          docker stop test-app
+          docker rm test-app

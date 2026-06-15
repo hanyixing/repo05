@@ -1,0 +1,28 @@
+# ===== 测试环境（CI 自动化测试使用） =====
+# 数据库连接参数从环境变量读取，默认指向 CI 中的 MySQL 服务容器
+# allowPublicKeyRetrieval=true 兼容 MySQL 8 在非 SSL 下的认证握手
+
+spring:
+  thymeleaf:
+    cache: false
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:my_blog_db}?useUnicode=true&characterEncoding=utf8&autoReconnect=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:123456}
+    hikari:
+      minimum-idle: 2
+      maximum-pool-size: 5
+      auto-commit: true
+      idle-timeout: 30000
+      pool-name: hikariCP-test
+      max-lifetime: 600000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+
+app:
+  upload:
+    path: /tmp/upload-test/
+
+logging:
+  level:
+    root: info

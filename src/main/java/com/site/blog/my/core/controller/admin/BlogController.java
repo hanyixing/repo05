@@ -8,6 +8,7 @@ import com.site.blog.my.core.util.MyBlogUtils;
 import com.site.blog.my.core.util.PageQueryUtil;
 import com.site.blog.my.core.util.Result;
 import com.site.blog.my.core.util.ResultGenerator;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
@@ -41,6 +42,8 @@ public class BlogController {
     private BlogService blogService;
     @Resource
     private CategoryService categoryService;
+    @Autowired
+    private Constants constants;
 
     @GetMapping("/blogs/list")
     @ResponseBody
@@ -196,9 +199,9 @@ public class BlogController {
         tempName.append(sdf.format(new Date())).append(r.nextInt(100)).append(suffixName);
         String newFileName = tempName.toString();
         //创建文件
-        File destFile = new File(Constants.FILE_UPLOAD_DIC + newFileName);
+        File destFile = new File(constants.getFileUploadDic() + newFileName);
         String fileUrl = MyBlogUtils.getHost(new URI(request.getRequestURL() + "")) + "/upload/" + newFileName;
-        File fileDirectory = new File(Constants.FILE_UPLOAD_DIC);
+        File fileDirectory = new File(constants.getFileUploadDic());
         try {
             if (!fileDirectory.exists()) {
                 if (!fileDirectory.mkdir()) {

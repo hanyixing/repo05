@@ -1,0 +1,19 @@
+# Docker 构建排除文件
+.git/
+.github/
+.idea/
+*.iml
+*.iws
+*.ipr
+target/
+logs/
+*.log
+*.md
+.env
+.env.*
+!.env.example
+static-files/
+src/test/
+.vscode/
+.DS_Store
+Thumbs.db
